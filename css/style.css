@@ -51,8 +51,7 @@
   --dur: 220ms;
 
   /* Component aliases → tokens */
-  --header-bg: linear-gradient(90deg, var(--white) 15%, var(--link-tonal-pressed) 85%);
-  --header-shadow: 0 4px 2px rgba(0, 0, 0, 0.1);
+  --header-bg: linear-gradient(90deg, var(--surface-primary), var(--surface-background));
   --card-ring: 0 0 0 1px var(--border-primary);      /* Figma: Local-Card */
   --row-odd: var(--surface-primary);
   --row-even: var(--surface-theme);
@@ -173,7 +172,6 @@ button.field:hover, .field--search:hover { border-color: var(--border-secondary)
   height: var(--header-h);
   display: flex; align-items: center;
   background: var(--header-bg);
-  filter: drop-shadow(var(--header-shadow));
 }
 .header__lead { display: flex; align-items: center; gap: var(--sp-24); height: 100%; padding-left: var(--sp-24); }
 .header__menu { display: grid; place-items: center; width: 24px; height: 24px; color: var(--text-secondary); }
