@@ -74,16 +74,6 @@
     };
   }
 
-  function renderScope() {
-    const bar = $("#scopeBar");
-    if (!state.checked.size) { bar.innerHTML = `<span>查看範圍：未選擇</span>`; return; }
-    const sc = scope();
-    const max = 3;
-    const chips = sc.labels.slice(0, max).map((l) => `<span class="chip">${l}</span>`).join("");
-    const more = sc.labels.length > max ? `<span class="chip">+${sc.labels.length - max}</span>` : "";
-    bar.innerHTML = `<span>查看範圍：</span>${chips}${more}<span>共 <strong>${sc.households}</strong> 戶 · <strong>${sc.rooms}</strong> 間房</span>`;
-  }
-
   /* ---------- Tree render ---------- */
   function matches(node, q) { return node.name.toLowerCase().includes(q); }
   function visibleSet(q) {
@@ -145,8 +135,7 @@
       refresh(true);
     }
   });
-  $("#treeSearch").addEventListener("input", (e) => { state.query = e.target.value; state.collapsed.clear(); renderTree(); });
-
+  
   /* ---------- Data ---------- */
   function computeRows() {
     const { y, m } = state.month;
@@ -181,7 +170,6 @@
     if (state.activeDate && !state.rows.some((r) => r.date === state.activeDate)) closeDrawer();
     if (withLoading) {
       state.loading = true;
-      renderScope();
       renderTable();
       clearTimeout(loadTimer);
       loadTimer = setTimeout(() => { state.loading = false; renderAll(); }, 450);
@@ -191,7 +179,6 @@
   }
 
   function renderAll() {
-    renderScope();
     renderTable();
     renderPager();
     if (state.activeDate) renderDrawer();
