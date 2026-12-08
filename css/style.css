@@ -322,7 +322,7 @@ body.nav-hidden .menu { opacity: 0; pointer-events: none; }
 .cb::before {
   content: ""; width: 14px; height: 14px;
   border: 1.2px solid var(--border-primary); border-radius: var(--radius-2);
-  background: var(--surface-primary);
+  background: transparent;   /* 未勾選為空心（Figma） */
   transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
 .cb:hover::before { border-color: var(--link-filled); }
