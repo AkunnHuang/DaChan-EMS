@@ -478,6 +478,21 @@ body.nav-hidden .menu { opacity: 0; pointer-events: none; }
 .detail-table tbody tr:nth-child(odd)  td { background: var(--row-odd); }
 .detail-table tbody tr:nth-child(even) td { background: var(--row-even); }
 
+/* ---------- Truncation + tooltip ---------- */
+.truncate { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.truncate.is-truncated { cursor: pointer; }
+.tooltip {
+  position: fixed; z-index: 100; pointer-events: none;
+  max-width: min(480px, calc(100vw - 16px));
+  padding: var(--sp-4) var(--sp-12);
+  background: var(--surface-invert);
+  color: var(--text-invert);
+  border-radius: var(--radius-2);
+  box-shadow: 0 4px 12px var(--shadow-casted);
+  font-size: var(--fs-body); font-weight: 400; line-height: var(--lh-m); letter-spacing: var(--ls-body);
+  white-space: normal; overflow-wrap: anywhere;
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1080px) {
   /* 窄螢幕：側邊欄改為覆蓋在表格上 */

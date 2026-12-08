@@ -108,7 +108,7 @@
           `<button class="tree-toggle ${hasKids ? "" : "tree-toggle--leaf"}" type="button" data-act="toggle" aria-expanded="${open}" aria-label="${open ? "收合" : "展開"} ${node.name}" tabindex="${hasKids ? 0 : -1}">` +
             `<span class="icon icon--24 i-tree-arrow"></span></button>` +
           `<button class="cb" type="button" role="checkbox" aria-checked="${s}" data-act="check" aria-label="${node.name}"></button>` +
-          `<span class="tree-label" data-act="check">${highlight(node.name, q)}</span>` +
+          `<span class="tree-label truncate" data-act="check">${highlight(node.name, q)}</span>` +
         `</div>`
       );
       if (open) node.children.forEach((c) => walk(c, depth + 1));
@@ -209,8 +209,8 @@
     body.innerHTML = sortedRows().slice(start, start + state.size).map((r) => {
       const active = r.date === state.activeDate;
       return `<tr data-date="${r.date}">` +
-        `<td>${r.date}</td>` +
-        `<td>${fmt(r.kwh)}</td>` +
+        `<td class="truncate">${r.date}</td>` +
+        `<td class="truncate">${fmt(r.kwh)}</td>` +
         `<td><button class="eye-btn" type="button" data-date="${r.date}" aria-pressed="${active}" aria-label="查看 ${r.date} 用電明細"><span class="icon i-view"></span></button></td>` +
       `</tr>`;
     }).join("");
@@ -367,7 +367,7 @@
     $("#drawerTitle").textContent = `${scope().short} (${date})`;
     const slots = aggregateSlots(date);
     $("#detailBody").innerHTML = slots.map((v, i) =>
-      `<tr><td>${slotTime(i, 15)}</td><td>${fmt(v, 2)}</td></tr>`
+      `<tr><td class="truncate">${slotTime(i, 15)}</td><td class="truncate">${fmt(v, 2)}</td></tr>`
     ).join("");
   }
 
@@ -383,6 +383,56 @@
     if (!monthPanel.hidden || !sizeMenu.hidden) closePops();
     else closeDrawer();
   });
+
+  /* ---------- Truncation tooltip ----------
+     任何加上 .truncate 的元素，文字被省略成「…」時，
+     滑鼠移上去（或鍵盤聚焦）約 0.3 秒後顯示完整文字。 */
+  const tipEl = $("#tooltip");
+  const TIP_DELAY = 300;
+  const TIP_OFFSET = { x: 12, y: 20 };
+  let tipTimer = null, tipTarget = null;
+
+  const isTruncated = (el) => el.scrollWidth > el.clientWidth + 1;
+  function placeTip(x, y, below) {
+    tipEl.style.left = "0px"; tipEl.style.top = "0px";
+    const w = tipEl.offsetWidth, h = tipEl.offsetHeight, pad = 8;
+    let left = x + (below ? 0 : TIP_OFFSET.x), top = y + (below ? 6 : TIP_OFFSET.y);
+    if (left + w > innerWidth - pad) left = Math.max(pad, x - w - (below ? 0 : TIP_OFFSET.x));
+    if (top + h > innerHeight - pad) top = y - h - (below ? 6 : TIP_OFFSET.x);
+    tipEl.style.left = left + "px"; tipEl.style.top = top + "px";
+  }
+  function showTip(el, x, y, below) {
+    clearTimeout(tipTimer);
+    tipTarget = el;
+    tipTimer = setTimeout(() => {
+      if (tipTarget !== el || !isTruncated(el)) return;
+      tipEl.textContent = el.textContent.trim();
+      tipEl.hidden = false;
+      placeTip(x, y, below);
+    }, TIP_DELAY);
+  }
+  function hideTip() { clearTimeout(tipTimer); tipTarget = null; tipEl.hidden = true; }
+
+  document.addEventListener("mouseover", (e) => {
+    const el = e.target.closest(".truncate");
+    if (!el || el === tipTarget) return;
+    const cut = isTruncated(el);
+    el.classList.toggle("is-truncated", cut);
+    if (cut) showTip(el, e.clientX, e.clientY, false); else hideTip();
+  });
+  document.addEventListener("mouseout", (e) => {
+    if (!tipTarget) return;
+    if (!e.relatedTarget || !tipTarget.contains(e.relatedTarget)) hideTip();
+  });
+  document.addEventListener("focusin", (e) => {
+    const el = e.target.closest(".truncate") || e.target.querySelector?.(".truncate");
+    if (!el || !isTruncated(el)) return;
+    const r = el.getBoundingClientRect();
+    showTip(el, r.left, r.bottom, true);
+  });
+  document.addEventListener("focusout", hideTip);
+  document.addEventListener("mousedown", hideTip);
+  document.addEventListener("scroll", hideTip, true);
 
   /* ---------- Init ---------- */
   renderTree();
