@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>宿舍用電紀錄｜智慧辦公室平台</title>
-  <meta name="claude:search" content="能源管理平台中企業宿舍用電紀錄頁的互動原型。時間可選整月或自訂日期區間；列表先顯示所有房間的總用電度數，點小眼睛進入房間詳情頁看每日用電，再點小眼睛從右側展開當日每 15 分鐘的完整能耗紀錄。淺色後台介面，藍色系主題。" />
+  <meta name="claude:search" content="能源管理平台中企業宿舍用電紀錄頁的互動原型。時間可選月、週、日或自訂日期區間，並可依宿舍樓、樓層、戶別、房號篩選；列表先顯示所有房間的總用電度數，點小眼睛進入房間詳情頁看每日用電，再點小眼睛從右側展開當日每 15 分鐘的完整能耗紀錄。淺色後台介面，藍色系主題。" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -78,16 +78,18 @@
         <div class="page__content">
           <div class="toolbar">
             <div class="filters">
-              <!-- 時間條件：月／自訂 -->
+              <!-- 時間條件：月／週／日／自訂 -->
               <div class="segmented" role="radiogroup" aria-label="時間條件">
                 <button class="segmented__btn" type="button" role="radio" data-mode="month" aria-checked="true">月</button>
+                <button class="segmented__btn" type="button" role="radio" data-mode="week" aria-checked="false">週</button>
+                <button class="segmented__btn" type="button" role="radio" data-mode="day" aria-checked="false">日</button>
                 <button class="segmented__btn" type="button" role="radio" data-mode="custom" aria-checked="false">自訂</button>
               </div>
 
               <!-- 月：月份選擇器 -->
               <div class="month-picker" id="monthPicker">
                 <button class="field field--date" id="monthBtn" type="button" aria-haspopup="dialog" aria-expanded="false">
-                  <span class="field__text truncate" id="monthLabel">2025.11</span>
+                  <span class="field__text truncate" id="monthLabel">2025/11</span>
                   <span class="icon icon--20 i-calendar" aria-hidden="true"></span>
                 </button>
                 <div class="popover month-panel" id="monthPanel" role="dialog" aria-label="選擇月份" hidden>
@@ -100,8 +102,12 @@
                 </div>
               </div>
 
-              <!-- 自訂：日期區間選擇器 -->
-              <div class="range-picker" id="rangePicker" hidden>
+              <!-- 週／日／自訂：共用日曆 -->
+              <div class="date-picker" id="datePicker" hidden>
+                <button class="field field--date" id="dayBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="選擇日期">
+                  <span class="field__text truncate" id="dayLabel">2025/11/01</span>
+                  <span class="icon icon--20 i-calendar" aria-hidden="true"></span>
+                </button>
                 <button class="field field--range" id="rangeBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="選擇日期區間">
                   <span class="field__text range-text">
                     <span id="rangeStart">2025/11/01</span>
@@ -110,10 +116,10 @@
                   </span>
                   <span class="icon icon--20 i-calendar" aria-hidden="true"></span>
                 </button>
-                <div class="popover cal-panel" id="calPanel" role="dialog" aria-label="選擇日期區間" hidden>
+                <div class="popover cal-panel" id="calPanel" role="dialog" aria-label="選擇日期" hidden>
                   <div class="month-panel__head">
                     <button class="icon-btn" id="calPrev" type="button" aria-label="上個月"><span class="icon icon--24 i-page-prev"></span></button>
-                    <strong id="calLabel">2025 年 11 月</strong>
+                    <strong id="calLabel">2025/11</strong>
                     <button class="icon-btn" id="calNext" type="button" aria-label="下個月"><span class="icon icon--24 i-page-next"></span></button>
                   </div>
                   <div class="cal-week" aria-hidden="true"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
@@ -121,6 +127,9 @@
                   <p class="cal-hint" id="calHint">請選擇開始日期</p>
                 </div>
               </div>
+
+              <!-- 宿舍樓／樓層／戶別／房號：不選＝全選，上一層沒選時下一層不能選 -->
+              <div class="loc-filters" id="locFilters"></div>
 
               <button class="icon-btn icon-btn--query" id="queryBtn" type="button" aria-label="查詢" title="查詢">
                 <span class="icon i-search" aria-hidden="true"></span>
@@ -146,8 +155,8 @@
                     <th scope="col"><button class="cb" id="headCheck" type="button" role="checkbox" aria-checked="false" aria-label="全選"></button></th>
                     <th scope="col"><span class="truncate">宿舍樓</span></th>
                     <th scope="col"><span class="truncate">樓層</span></th>
-                    <th scope="col"><span class="truncate">住戶</span></th>
-                    <th scope="col"><span class="truncate">房間</span></th>
+                    <th scope="col"><span class="truncate">戶別</span></th>
+                    <th scope="col"><span class="truncate">房號</span></th>
                     <th scope="col"><button class="th-sort" data-sort="kwh" type="button"><span class="truncate">總用電度數 (kWh)</span><span class="sort-icon" aria-hidden="true"></span></button></th>
                     <th scope="col"><span class="sr-only">查看詳情</span></th>
                   </tr>

@@ -32,24 +32,41 @@
   }
 
   /* ---------- Rooms (攤平樹狀資料) ---------- */
+  const nodeById = new Map();
   const rooms = [];
   (function walk(node, path) {
+    nodeById.set(node.id, node);
     if (node.type === "room") {
-      rooms.push({ id: node.id, building: path[0], floor: path[1], household: path[2], room: node.name, order: rooms.length });
+      const [b, f, h] = path;
+      rooms.push({ id: node.id, bId: b.id, fId: f.id, hId: h.id, building: b.name, floor: f.name, household: h.name, room: node.name, order: rooms.length });
       return;
     }
-    const next = node.type === "site" ? path : path.concat(node.name);
+    const next = node.type === "site" ? path : path.concat(node);
     node.children.forEach((c) => walk(c, next));
   })(DormData.tree, []);
   const roomById = new Map(rooms.map((r) => [r.id, r]));
   const roomName = (r) => `${r.building} ${r.floor} ${r.household} ${r.room}`;
 
+  /* ---------- 位置篩選：宿舍樓 → 樓層 → 戶別 → 房號 ---------- */
+  const LOC = [
+    { key: "b", label: "宿舍樓", parent: null, opts: () => DormData.tree.children },
+    { key: "f", label: "樓層", parent: "b", opts: (L) => nodeById.get(L.b).children },
+    { key: "h", label: "戶別", parent: "f", opts: (L) => nodeById.get(L.f).children },
+    { key: "r", label: "房號", parent: "h", opts: (L) => nodeById.get(L.h).children }
+  ];
+  const emptyLoc = () => ({ b: null, f: null, h: null, r: null });
+  const sameLoc = (x, y) => LOC.every((d) => x[d.key] === y[d.key]);
+  const inLoc = (r, L) => (!L.b || r.bId === L.b) && (!L.f || r.fId === L.f) && (!L.h || r.hId === L.h) && (!L.r || r.id === L.r);
+
   /* ---------- State ---------- */
   const state = {
-    mode: "month",                       // 畫面上的時間條件（月／自訂）
+    mode: "month",                       // 畫面上的時間條件（月／週／日／自訂）
     pendingMonth: { y: 2025, m: 11 },
+    pendingWeek: "2025-10-26",           // 週的第一天（週日）
+    pendingDay: "2025-11-01",
     pendingRange: { start: "2025-11-01", end: "2025-11-30" },
-    applied: { mode: "month", start: "2025-11-01", end: "2025-11-30" },   // 按查詢後才套用
+    pendingLoc: emptyLoc(),
+    applied: { mode: "month", start: "2025-11-01", end: "2025-11-30", loc: emptyLoc() },   // 按查詢後才套用
     panelYear: 2025,
     cal: { y: 2025, m: 11, draft: null },
     roomRows: [],
@@ -61,8 +78,17 @@
     daySort: { key: "date", dir: "asc" },
     activeDate: null
   };
-  const pendingPeriod = () => (state.mode === "month" ? monthPeriod(state.pendingMonth) : state.pendingRange);
-  const periodLabel = (p) => `${show(p.start)}~${show(p.end)}`;
+  const weekStart = (ds) => { const d = parse(ds); return iso(addDays(d, -d.getDay())); };
+  const weekPeriod = (start) => ({ start, end: iso(minDate(addDays(parse(start), 6), TODAY)) });
+  function pendingPeriod() {
+    switch (state.mode) {
+      case "month": return monthPeriod(state.pendingMonth);
+      case "week": return weekPeriod(state.pendingWeek);
+      case "day": return { start: state.pendingDay, end: state.pendingDay };
+      default: return state.pendingRange;
+    }
+  }
+  const periodLabel = (p) => (p.start === p.end ? show(p.start) : `${show(p.start)}~${show(p.end)}`);
 
   /* ---------- Popovers ---------- */
   function togglePop(pop, btn) {
@@ -142,25 +168,32 @@
     `<tr>${cols.map((w) => `<td>${w ? `<span class="skeleton" style="width:${w + (i % 3) * 8}%"></span>` : ""}</td>`).join("")}</tr>`).join("");
 
   /* ==========================================================================
-     時間條件：月／自訂
+     時間條件：月／週／日／自訂
      ========================================================================== */
   function renderMode() {
-    $$(".segmented__btn").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.mode === state.mode)));
-    $("#monthPicker").hidden = state.mode !== "month";
-    $("#rangePicker").hidden = state.mode !== "custom";
-    $("#monthLabel").textContent = `${state.pendingMonth.y}.${pad(state.pendingMonth.m)}`;
-    $("#rangeStart").textContent = show(state.pendingRange.start);
-    $("#rangeEnd").textContent = show(state.pendingRange.end);
+    const m = state.mode;
+    $$(".segmented__btn").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.mode === m)));
+    $("#monthPicker").hidden = m !== "month";
+    $("#datePicker").hidden = m === "month";
+    $("#dayBtn").hidden = m !== "day";
+    $("#rangeBtn").hidden = m !== "week" && m !== "custom";
+    $("#rangeBtn").setAttribute("aria-label", m === "week" ? "選擇週" : "選擇日期區間");
+    $("#monthLabel").textContent = `${state.pendingMonth.y}/${pad(state.pendingMonth.m)}`;
+    $("#dayLabel").textContent = show(state.pendingDay);
     const p = pendingPeriod(), a = state.applied;
-    $("#queryBtn").classList.toggle("is-pending", p.start !== a.start || p.end !== a.end);
+    $("#rangeStart").textContent = show(p.start);
+    $("#rangeEnd").textContent = show(p.end);
+    $("#queryBtn").classList.toggle("is-pending", p.start !== a.start || p.end !== a.end || !sameLoc(state.pendingLoc, a.loc));
   }
   $$(".segmented__btn").forEach((b) => b.addEventListener("click", () => {
     if (state.mode === b.dataset.mode) return;
+    const prev = pendingPeriod();          // 切換時沿用目前選的時間
     state.mode = b.dataset.mode;
-    if (state.mode === "custom") {
-      // 從月切到自訂時，預設帶入目前月份的區間
-      state.pendingRange = monthPeriod(state.pendingMonth);
-    }
+    const s = parse(prev.start);
+    if (state.mode === "month") state.pendingMonth = { y: s.getFullYear(), m: s.getMonth() + 1 };
+    if (state.mode === "week") state.pendingWeek = weekStart(prev.start);
+    if (state.mode === "day") state.pendingDay = prev.start;
+    if (state.mode === "custom") state.pendingRange = { ...prev };
     closePops();
     renderMode();
   }));
@@ -196,16 +229,22 @@
     renderMode();
   });
 
-  /* ---------- Date range picker ---------- */
-  const rangeBtn = $("#rangeBtn"), calPanel = $("#calPanel");
+  /* ---------- 日曆（週／日／自訂共用） ---------- */
+  const dayBtn = $("#dayBtn"), rangeBtn = $("#rangeBtn"), calPanel = $("#calPanel");
+  function calSelection() {
+    const m = state.mode, draft = state.cal.draft;
+    if (m === "day") return { start: state.pendingDay, end: state.pendingDay };
+    if (m === "week") { const w = weekPeriod(state.pendingWeek); return { start: w.start, end: iso(addDays(parse(w.start), 6)) }; }
+    return draft ? { start: draft, end: null } : state.pendingRange;
+  }
   function renderCal() {
     const { y, m, draft } = state.cal;
-    const start = draft ? draft : state.pendingRange.start;
-    const end = draft ? null : state.pendingRange.end;
-    const maxEnd = draft ? iso(minDate(addDays(parse(draft), MAX_RANGE_DAYS - 1), TODAY)) : iso(TODAY);
-    $("#calLabel").textContent = `${y} 年 ${m} 月`;
+    const sel = calSelection();
+    const maxEnd = state.mode === "custom" && draft ? iso(minDate(addDays(parse(draft), MAX_RANGE_DAYS - 1), TODAY)) : iso(TODAY);
+    $("#calLabel").textContent = `${y}/${pad(m)}`;
     $("#calPrev").disabled = new Date(y, m - 1, 1) <= MIN_DATE;
     $("#calNext").disabled = new Date(y, m, 1) > TODAY;
+    calPanel.classList.toggle("cal-panel--week", state.mode === "week");
     const lead = new Date(y, m - 1, 1).getDay();
     const days = new Date(y, m, 0).getDate();
     const cells = [];
@@ -213,26 +252,30 @@
     for (let d = 1; d <= days; d++) {
       const ds = iso(new Date(y, m - 1, d));
       const cls = ["cal-cell"];
-      if (ds === start) cls.push("is-start");
-      if (end && ds === end) cls.push("is-end");
-      if (end && ds > start && ds < end) cls.push("in-range");
+      if (ds === sel.start) cls.push("is-start");
+      if (sel.end && ds === sel.end) cls.push("is-end");
+      if (sel.end && ds > sel.start && ds < sel.end) cls.push("in-range");
       if (ds === iso(TODAY)) cls.push("is-today");
       const off = ds > maxEnd || ds < iso(MIN_DATE);
       cells.push(`<button type="button" class="${cls.join(" ")}" data-date="${ds}" ${off ? "disabled" : ""} aria-label="${show(ds)}">${d}</button>`);
     }
     $("#calGrid").innerHTML = cells.join("");
-    $("#calHint").textContent = draft ? `請選擇結束日期（最長 ${MAX_RANGE_DAYS} 天）` : "請選擇開始日期";
+    $("#calHint").textContent =
+      state.mode === "day" ? "請選擇日期" :
+      state.mode === "week" ? "點選任一天即選取該週（週日～週六）" :
+      draft ? `請選擇結束日期（最長 ${MAX_RANGE_DAYS} 天）` : "請選擇開始日期";
   }
-  rangeBtn.addEventListener("click", (e) => {
+  function openCal(btn, e) {
     e.stopPropagation();
     const willOpen = calPanel.hidden;
-    togglePop(calPanel, rangeBtn);
-    if (willOpen) {
-      const s = parse(state.pendingRange.start);
-      state.cal = { y: s.getFullYear(), m: s.getMonth() + 1, draft: null };
-      renderCal();
-    }
-  });
+    togglePop(calPanel, btn);
+    if (!willOpen) return;
+    const s = parse(calSelection().start);
+    state.cal = { y: s.getFullYear(), m: s.getMonth() + 1, draft: null };
+    renderCal();
+  }
+  dayBtn.addEventListener("click", (e) => openCal(dayBtn, e));
+  rangeBtn.addEventListener("click", (e) => openCal(rangeBtn, e));
   calPanel.addEventListener("click", (e) => e.stopPropagation());
   function shiftCal(n) {
     const d = new Date(state.cal.y, state.cal.m - 1 + n, 1);
@@ -241,25 +284,78 @@
   }
   $("#calPrev").addEventListener("click", () => shiftCal(-1));
   $("#calNext").addEventListener("click", () => shiftCal(1));
+  // 週模式：滑過任一天時整週一起亮起
+  $("#calGrid").addEventListener("mouseover", (e) => {
+    if (state.mode !== "week") return;
+    const b = e.target.closest(".cal-cell");
+    const ws = b && !b.disabled ? weekStart(b.dataset.date) : null;
+    const we = ws ? iso(addDays(parse(ws), 6)) : null;
+    $$(".cal-cell", calPanel).forEach((c) => c.classList.toggle("is-week-hover", !!ws && c.dataset.date >= ws && c.dataset.date <= we));
+  });
+  $("#calGrid").addEventListener("mouseleave", () => $$(".is-week-hover", calPanel).forEach((c) => c.classList.remove("is-week-hover")));
   $("#calGrid").addEventListener("click", (e) => {
     const b = e.target.closest(".cal-cell");
     if (!b || b.disabled) return;
     const ds = b.dataset.date;
-    const draft = state.cal.draft;
-    if (!draft || ds < draft) {
-      state.cal.draft = ds;            // 第一下：開始日期
-      renderCal();
-      return;
+    if (state.mode === "day") state.pendingDay = ds;
+    else if (state.mode === "week") state.pendingWeek = weekStart(ds);
+    else {
+      const draft = state.cal.draft;
+      if (!draft || ds < draft) {
+        state.cal.draft = ds;            // 第一下：開始日期
+        renderCal();
+        return;
+      }
+      state.pendingRange = { start: draft, end: ds };   // 第二下：結束日期
     }
-    state.pendingRange = { start: draft, end: ds };   // 第二下：結束日期
     closePops();
     renderMode();
+  });
+
+  /* ---------- 位置篩選 ---------- */
+  function renderLoc() {
+    const L = state.pendingLoc;
+    $("#locFilters").innerHTML = LOC.map((d) => {
+      const locked = d.parent && !L[d.parent];
+      const val = L[d.key];
+      const parentLabel = d.parent && LOC.find((x) => x.key === d.parent).label;
+      return `<div class="select" data-key="${d.key}">` +
+        `<button class="field field--select ${val ? "has-value" : ""}" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="${d.label}" ${locked ? `disabled title="請先選擇${parentLabel}"` : ""}>` +
+          `<span class="field__text truncate">${val ? nodeById.get(val).name : d.label}</span>` +
+          `<span class="icon icon--20 i-chevron" aria-hidden="true"></span>` +
+        `</button>` +
+        `<ul class="popover dropdown__menu select__menu" role="listbox" aria-label="${d.label}" hidden></ul>` +
+      `</div>`;
+    }).join("");
+  }
+  $("#locFilters").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const box = e.target.closest(".select");
+    if (!box) return;
+    const d = LOC.find((x) => x.key === box.dataset.key);
+    const btn = $(".field--select", box), menu = $(".select__menu", box);
+    const li = e.target.closest("li");
+    if (li) {
+      const L = state.pendingLoc;
+      L[d.key] = li.dataset.id || null;
+      // 上一層改變時，下層全部清空
+      LOC.slice(LOC.indexOf(d) + 1).forEach((x) => (L[x.key] = null));
+      closePops();
+      renderLoc();
+      renderMode();
+      return;
+    }
+    if (!e.target.closest(".field--select") || btn.disabled) return;
+    const cur = state.pendingLoc[d.key];
+    menu.innerHTML = `<li role="option" data-id="" aria-selected="${!cur}">全部</li>` +
+      d.opts(state.pendingLoc).map((n) => `<li role="option" data-id="${n.id}" aria-selected="${n.id === cur}">${n.name}</li>`).join("");
+    togglePop(menu, btn);
   });
 
   /* ---------- 查詢 ---------- */
   let loadTimer = null;
   $("#queryBtn").addEventListener("click", () => {
-    state.applied = { mode: state.mode, ...pendingPeriod() };
+    state.applied = { mode: state.mode, ...pendingPeriod(), loc: { ...state.pendingLoc } };
     roomPager.page = 1;
     loadRooms(true);
     renderMode();
@@ -270,7 +366,7 @@
      ========================================================================== */
   function computeRoomRows() {
     const days = eachDay(state.applied.start, state.applied.end);
-    return rooms.map((r) => {
+    return rooms.filter((r) => inLoc(r, state.applied.loc)).map((r) => {
       let sum = 0;
       for (const d of days) sum += DormData.roomDayTotal(r.id, d);
       return { ...r, kwh: Math.round(sum * 10) / 10 };
@@ -284,6 +380,8 @@
   }
   function loadRooms(withLoading) {
     state.roomRows = computeRoomRows();
+    const visible = new Set(state.roomRows.map((r) => r.id));
+    state.selected.forEach((id) => { if (!visible.has(id)) state.selected.delete(id); });   // 篩掉的房間取消勾選
     roomPager.total = state.roomRows.length;
     if (!withLoading) return renderRooms();
     state.loading = true;
@@ -318,7 +416,7 @@
 
   function renderSelection() {
     const n = state.selected.size;
-    const all = n === 0 ? "false" : n === rooms.length ? "true" : "mixed";
+    const all = n === 0 ? "false" : n === state.roomRows.length ? "true" : "mixed";
     $("#headCheck").setAttribute("aria-checked", all);
     $("#selectAll").setAttribute("aria-checked", all);
     $("#selectAll .cb").setAttribute("aria-checked", all);
@@ -327,8 +425,8 @@
     dl.title = n ? `下載已選 ${n} 間房間` : "請先勾選要下載的房間";
   }
   function toggleAll() {
-    if (state.selected.size === rooms.length) state.selected.clear();
-    else rooms.forEach((r) => state.selected.add(r.id));
+    if (state.selected.size === state.roomRows.length) state.selected.clear();
+    else state.roomRows.forEach((r) => state.selected.add(r.id));
     renderRooms();
   }
   $("#headCheck").addEventListener("click", toggleAll);
@@ -365,7 +463,7 @@
     const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `宿舍用電紀錄_${state.applied.start}_${state.applied.end}.csv`;
+    a.download = `宿舍用電紀錄_${state.applied.start.replace(/-/g, "")}-${state.applied.end.replace(/-/g, "")}.csv`;   // 檔名不能有斜線
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
@@ -541,6 +639,7 @@
   document.addEventListener("scroll", hideTip, true);
 
   /* ---------- Init ---------- */
+  renderLoc();
   renderMode();
   loadRooms(false);
   route();

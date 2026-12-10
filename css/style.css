@@ -259,9 +259,11 @@ body.nav-hidden .menu { opacity: 0; pointer-events: none; }
 }
 
 /* Toolbar: filters | select actions */
-.toolbar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-16); }
-.filters { display: flex; align-items: center; gap: var(--sp-8); height: var(--control-h); }
-.month-picker, .range-picker { position: relative; }
+.toolbar { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-16); }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); min-height: var(--control-h); }
+.select-actions { min-height: var(--control-h); }
+.month-picker, .date-picker, .select { position: relative; }
+.date-picker { display: flex; }
 .field--date { width: 160px; }
 .field--date .icon, .field--range .icon { color: var(--text-quaternary); }
 .icon-btn--query { background: var(--link-standard); }
@@ -286,7 +288,8 @@ body.nav-hidden .menu { opacity: 0; pointer-events: none; }
   transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease), background var(--dur) var(--ease);
 }
 .segmented__btn:first-child { border-radius: var(--radius-6) 0 0 var(--radius-6); }
-.segmented__btn:last-child  { border-radius: 0 var(--radius-6) var(--radius-6) 0; margin-left: -0.5px; }
+.segmented__btn:last-child  { border-radius: 0 var(--radius-6) var(--radius-6) 0; }
+.segmented__btn + .segmented__btn { margin-left: -0.5px; }
 .segmented__btn:hover { color: var(--text-secondary); background: var(--link-standard); }
 .segmented__btn[aria-checked="true"] { position: relative; z-index: 1; border-color: var(--border-theme); color: var(--text-theme); background: var(--surface-primary); }
 
@@ -303,11 +306,22 @@ body.nav-hidden .menu { opacity: 0; pointer-events: none; }
 .cal-cell.in-range { background: var(--surface-theme); color: var(--text-theme); border-radius: 0; }
 .cal-cell.is-start, .cal-cell.is-end { background: var(--link-filled-pressed); color: var(--link-filled-text); box-shadow: none; }
 .cal-cell:disabled { color: var(--text-disabled); cursor: not-allowed; }
+.cal-panel--week .cal-cell:hover:not(:disabled) { background: none; }
+.cal-panel--week .cal-cell.is-week-hover { background: var(--link-tonal-hover); color: var(--text-theme); border-radius: 0; }
 .cal-hint { margin-top: var(--sp-8); font-size: 14px; color: var(--text-tertiary); text-align: center; }
 
+/* Select：宿舍樓／樓層／戶別／房號 */
+.loc-filters { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
+.field--select { width: 160px; }
+.field--select .field__text { color: var(--text-tertiary); }
+.field--select.has-value .field__text { color: var(--text-primary); }
+.field--select:disabled { border-color: var(--border-disabled); background: var(--link-standard); cursor: not-allowed; }
+.field--select:disabled .field__text, .field--select:disabled .icon { color: var(--text-disabled); }
+.dropdown__menu.select__menu { top: calc(100% + 4px); bottom: auto; max-height: 280px; overflow: auto; }
+
 /* Select actions：全選／下載 */
-.select-actions { display: flex; align-items: center; gap: var(--sp-8); }
-.select-all { display: flex; align-items: center; height: 28px; padding-right: var(--sp-4); color: var(--text-tertiary); letter-spacing: var(--ls-label); }
+.select-actions { flex: none; display: flex; align-items: center; gap: var(--sp-8); }
+.select-all { flex: none; width: max-content; white-space: nowrap; display: flex; align-items: center; height: 28px; padding-right: var(--sp-4); color: var(--text-tertiary); letter-spacing: var(--ls-label); }
 .select-all:hover { color: var(--text-secondary); }
 .select-all:hover .cb::before { border-color: var(--link-filled); }
 
